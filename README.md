@@ -55,6 +55,26 @@ AP = average precision (1 = perfect ranking). It was measured on about 10,000 pl
 - **`model.json` holds only learned parameters:** tree split points, leaf values, regression weights and calibration constants. Each one is a statistic over thousands of player-seasons, so no single player's matches can be read back from it.
 - **Check cases are private.** The parity check uses 30 player-seasons from the training data. They have no names, but they are real records, so `export_model.py` writes them to `checks.json`, which is in `.gitignore` and never committed.
 
+## Acknowledgments and origin
+
+This project grew out of a Xiaohongshu post by **HuggingFish**, "AI 还没有破解 USTA 网球评级算法" (AI has not cracked the USTA rating algorithm yet). The post downloaded the 2026 year-end predictions of three sites for Washington 3.5 women, compared them with the official USTA results, and found that no site got both precision and recall right. After that post, HuggingFish and Floyd Chen talked about trying to work out the algorithm together from the public match data. Floyd started first and built this first version. It is meant to be a shared, open project, and more work on it together is welcome.
+
+**The same benchmark, with this model added.** HuggingFish's numbers for the three sites, next to this model's numbers on a similar set (2026 year end, computer-rated Northwest Washington 3.5 women). "Right" = of the players a site called to move up, how many did. "Caught" = of the players who really moved up, how many the site called.
+
+| Who | Called up | Right | Caught |
+|---|---|---|---|
+| TrackMyRating | 19 | 18 (95%) | 18 of 35 (49%) |
+| TennisBump | 34 | 26 (76%) | 25 of 35 (71%) |
+| TennisRecord dynamic rating | 75 | 31 (41%) | 31 of 35 (89%) |
+| This model, Quick (4 numbers) | 24 | 19 (79%) | 19 of 36 (53%) |
+| This model, Quick + TR rating | 35 | 25 (71%) | 25 of 36 (69%) |
+
+Read this with care:
+- The three sites' rows are from HuggingFish's post (905 players, 35 moved up). This model's rows are on 761 players with at least 3 matches in the data used here (36 moved up). The sets are close but not the same. As a check, the TennisRecord dynamic-rating rule gives 32 right of 77 called, 32 of 36 caught (42% / 89%) on this set, close to the post's 41% / 89%.
+- The numbers are small: one player more or less changes a row by about 3%.
+- This model was trained on the 2022, 2024 and 2025 year ends only, so it did not see these 2026 results.
+- "Called up" for this model means a predicted chance of 50% or more. Moving that cutoff trades "right" against "caught".
+
 ## Files
 
 | File | Purpose |
