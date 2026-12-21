@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NTRP Bump Predictor</title>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #ffffff; --ink: #1d2320; --muted: #66706b; --line: #dfe3de;
+    --accent: #2f6b4f; --accent-soft: #e4efe8; --up: #2f6b4f; --down: #b5482f; --same: #9aa39e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141716; --card: #1c201e; --ink: #e8ece9; --muted: #9aa49f; --line: #2c322f;
+      --accent: #7cc29d; --accent-soft: #23312a; --up: #7cc29d; --down: #e58a72; --same: #5d6662;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .step { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--card);
+          text-align: center; font-size: 13px; line-height: 22px; margin-right: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin-bottom: 12px; }
+  .row:last-child { margin-bottom: 0; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  select, input[type=number], textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+          border-radius: 8px; padding: 7px 9px; }
+  input[type=number] { width: 92px; }
+  textarea { width: 100%; min-height: 120px; resize: vertical; font-size: 13px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--ink); padding: 6px 12px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); color: var(--card); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button { font: inherit; flex: 1; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px;
+                 padding: 10px; cursor: pointer; text-align: left; }
+  .tabs button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .tabs b { display: block; }
+  .tabs span { font-size: 12px; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .btn { font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { font-weight: 500; color: var(--muted); font-size: 12px; }
+  td .seg button { padding: 2px 8px; font-size: 13px; }
+  .warn { color: var(--down); font-size: 12px; }
+  #groupTable { table-layout: fixed; }
+  #groupTable input, #groupTable select { width: 100%; min-width: 0; padding: 7px 5px; }
+  #groupTable th:last-child, #groupTable td:last-child { width: 34px; }
+  .scrollx { overflow-x: auto; }
+  #matchTable input.score { width: 100px; }
+  @media (max-width: 520px) { #groupTable th { font-size: 11px; } .stat .v { font-size: 24px; } }
+  .result .big { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stat { flex: 1; min-width: 140px; background: var(--bg); border-radius: 10px; padding: 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stat .d { font-size: 12px; color: var(--muted); }
+  .bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 4px 0 6px; }
+  .bar div { height: 100%; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .grid td, .grid th { text-align: center; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); text-align: center; padding: 20px 0; }
+  details { font-size: 13px; color: var(--muted); }
+  details summary { cursor: pointer; }
+  .ocr { font-size: 12px; color: var(--muted); margin-left: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NTRP Year-End Bump Predictor</h1>
+  <p class="sub">Enter your own season results to estimate your chance of moving up or down at year end. Everything runs in your browser. No data is uploaded.</p>
+
+  <section class="card">
+    <h2><span class="step">1</span>About you</h2>
+    <div class="row">
+      <label class="f">Current level
+        <select id="level">
+          <option>2.5</option><option>3.0</option><option selected>3.5</option><option>4.0</option><option>4.5</option><option>5.0</option>
+        </select>
+      </label>
+      <label class="f">Gender
+        <span class="seg" id="gender"><button data-v="m" class="on">Male</button><button data-v="f">Female</button></span>
+      </label>
+      <label class="f">Last year end
+        <span class="seg" id="prev"><button data-v="same" class="on">Same</button><button data-v="up">Bumped up</button><button data-v="down">Bumped down</button><button data-v="none">Didn't play</button></span>
+      </label>
+    </div>
+    <div class="row">
+      <label class="f">District
+        <select id="district">
+          <option value="Northwest Washington">Northwest Washington (Seattle area)</option>
+          <option value="Northern Oregon">Northern Oregon (Portland area)</option>
+          <option value="Southwest Washington">Southwest Washington</option>
+          <option value="Eastern Washington">Eastern Washington</option>
+          <option value="Southern Oregon">Southern Oregon</option>
+          <option value="Alaska">Alaska</option>
+          <option value="">Not in PNW / not sure</option>
+        </select>
+      </label>
+      <label class="f">Main league type
+        <select id="lt"><option value="18">18+</option><option value="40">40+</option><option value="55">55+ and older</option></select>
+      </label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px;margin-top:18px"><input type="checkbox" id="multi">I play more than one type</label>
+    </div>
+    <div class="row">
+      <label class="f">Your TennisRecord rating (optional, much more accurate)
+        <input type="number" id="tr" step="0.01" min="1" max="6" placeholder="e.g. 3.47">
+      </label>
+      <span class="hint">Search your name on tennisrecord.com<br>and copy the "Estimated Dynamic Rating".</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span>This season's results <span class="hint">(Nov 1 last year to Oct 31 this year, no mixed doubles)</span></h2>
+    <div class="tabs">
+      <button data-mode="quick" class="on"><b>Quick: 4 numbers</b><span>About 30 seconds, from your season totals</span></button>
+      <button data-mode="match"><b>Detailed: every score (beta)</b><span>Paste or screenshot, about 1 minute</span></button>
+    </div>
+
+    <div id="quickPane">
+      <table id="groupTable">
+        <thead><tr><th>League level</th><th>Matches won</th><th>Matches lost</th><th>Games won</th><th>Games lost</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row" style="margin-top:8px"><button class="btn" id="addGroup">+ I also played in a league at another level</button></div>
+      <p class="hint">Your TennisRecord profile and your USTA player stats show these numbers (choose Adult, not Mixed). Most people have one row: the league at their own level. For combined-rating leagues such as 55+ 7.0, enter the per-player level (3.5). If you don't know your game totals, use "Detailed" and enter each score.</p>
+    </div>
+
+    <div id="matchPane" hidden>
+      <textarea id="paste" placeholder="Paste your match history, one match per line, for example:
+05/14  Adult 18+ 3.5  Doubles  W  6-3 6-4
+05/21  Adult 18+ 3.5  Singles  L  4-6 3-6
+06/02  Adult 40+ 4.0  Doubles  W  7-5 4-6 1-0   Playoff
+You can also type only the score, with your own games first: 6-3 6-4"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="addRow">+ Add a match</button>
+        <label class="btn">Read a screenshot<input type="file" id="shot" accept="image/*" hidden></label>
+        <span class="ocr" id="ocrStatus"></span>
+      </div>
+      <div class="scrollx"><table id="matchTable" hidden>
+        <thead><tr><th>#</th><th>Result</th><th>Type</th><th>Score</th><th>League level</th><th>Playoff</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="warn" id="guessWarn" hidden>Some lines have no W/L. We guessed from "your games first". Please check them.</p>
+    </div>
+  </section>
+
+  <section class="card result">
+    <h2><span class="step">3</span>Result</h2>
+    <div id="result"><p class="empty">Fill in the information above and your result shows here.</p></div>
+  </section>
+
+  <details>
+    <summary>How the prediction works and how accurate it is</summary>
+    <p>The model learned from about 130,000 adult league matches and 45,000 player-seasons in the USTA Pacific Northwest section (2021–2026): how each player played that season, and whether they moved up or down at year end.</p>
+    <p>The site does not know who your opponents and partners were. It treats each of them as an average player at that match's league level (league level − 0.25), and uses your game margin to estimate your level: each net game is about 0.06. Training already includes the error from this estimate, so the probabilities account for it. This is why the league level matters: a 3.0 player who wins in a 3.5 league counts for much more than a win in a 3.0 league.</p>
+    <p id="accuracy"></p>
+    <p>Limits: tested only in PNW. Players right at the line (within ±0.05) and players with only 3–5 matches are the hardest to predict. USTA adjusts its rules each year (for example, more players moved down in 2026 than in earlier years). This is not an official USTA result.</p>
+  </details>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
